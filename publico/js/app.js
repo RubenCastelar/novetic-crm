@@ -54,6 +54,7 @@ async function cargar(callado = false) {
 }
 
 const campo = (n, etiqueta, tipo, auto, extra) => h`<label class="campo"><span>${etiqueta}</span><input name="${n}" type="${tipo}" autocomplete="${auto}" required ${extra}></label>`;
+const campoUsuario = (auto) => campo('usuario', 'Usuario', 'text', auto, h`autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40"`);
 const largo = h`minlength="10"`;
 function entrada({ titulo, intro, campos, boton, enviar }) {
   document.title = 'Novetic CRM';
@@ -72,12 +73,12 @@ async function arrancar() {
   }
   if (!e.configurado) {
     return entrada({ titulo: 'Bienvenido', intro: 'Crea la primera cuenta. Podrás añadir al resto del equipo después.', boton: 'Crear cuenta',
-      campos: [campo('codigo', 'Código inicial', 'password', 'off'), campo('nombre', 'Nombre', 'text', 'name'), campo('email', 'Correo', 'email', 'username'), campo('clave', 'Contraseña (mínimo 10 caracteres)', 'password', 'new-password', largo)],
+      campos: [campo('codigo', 'Código inicial', 'password', 'off'), campo('nombre', 'Nombre', 'text', 'name'), campoUsuario('username'), campo('clave', 'Contraseña (mínimo 10 caracteres)', 'password', 'new-password', largo)],
       enviar: (d) => api('POST', 'configurar', d) });
   }
   if (!e.usuario) {
     return entrada({ titulo: 'Novetic', intro: 'Entra con tu cuenta.', boton: 'Entrar',
-      campos: [campo('email', 'Correo', 'email', 'username'), campo('clave', 'Contraseña', 'password', 'current-password')],
+      campos: [campoUsuario('username'), campo('clave', 'Contraseña', 'password', 'current-password')],
       enviar: (d) => api('POST', 'entrar', d) });
   }
   if (e.usuario.cambiar_clave) {
@@ -103,7 +104,7 @@ const ACCIONES = {
   reanudar: ({ id }) => cambiarFase(id, D.pausas.find((p) => p.cliente_id === Number(id) && !p.fin)?.fase_previa ?? 'marcha', 'Reanudado: vuelve a sumar al MRR'),
   eliminar: ({ id }) => eliminarCliente(Number(id), cargar),
   invitar() {
-    abrir(h`<form class="vent"><h2 id="dialogo-titulo">Añadir persona</h2><div class="campos">${campo('nombre', 'Nombre', 'text', 'off')}${campo('email', 'Correo', 'email', 'off')}${permisos('miembro')}</div>${pie}</form>`);
+    abrir(h`<form class="vent"><h2 id="dialogo-titulo">Añadir persona</h2><div class="campos">${campo('nombre', 'Nombre', 'text', 'off')}${campoUsuario('off')}${permisos('miembro')}</div>${pie}</form>`);
     alEnviar(dialogo.querySelector('form'), async (f) => {
       const d = Object.fromEntries(new FormData(f));
       const r = await api('POST', 'usuarios', d);

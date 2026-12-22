@@ -6,7 +6,7 @@ import { envolver, historialMrr, mrrEn, hoy } from '../supabase/functions/crm/da
 import { huella } from '../supabase/functions/crm/acceso.js';
 import { crearManejador } from '../supabase/functions/crm/servir.js';
 
-const ESQUEMA = readFileSync(new URL('../supabase/migrations/0001_inicial.sql', import.meta.url), 'utf8');
+const ESQUEMA = ['0001_inicial', '0002_usuario'].map((n) => readFileSync(new URL(`../supabase/migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
 const PAGINA = 'https://crm.test';
 
 // Un Postgres de verdad en memoria y la misma API que corre en Supabase.
@@ -32,7 +32,7 @@ async function montar() {
   };
   return { pg, db, manejar, persona, cerrar: () => pg.close() };
 }
-const ADMIN = { nombre: 'Ana', email: 'ana@ejemplo.test', clave: 'clave-de-prueba-1', codigo: 'codigo' };
+const ADMIN = { nombre: 'Ana', usuario: 'ana', clave: 'clave-de-prueba-1', codigo: 'codigo' };
 
 test('MRR: normaliza periodicidades y respeta inicio y fin', () => {
   const q = [
@@ -60,22 +60,24 @@ test('acceso: configuración única, sesión, clave temporal y permisos', async 
     assert.equal((await nadie('POST', 'configurar', ADMIN)).estado, 403);
     assert.equal((await admin('POST', 'salir', {}, { origin: 'https://otro.test' })).estado, 403);
 
-    const { temporal } = await admin('POST', 'usuarios', { nombre: 'Leo', email: 'leo@ejemplo.test', rol: 'miembro' });
+    assert.equal((await admin('POST', 'usuarios', { nombre: 'Leo', usuario: 'león pérez', rol: 'miembro' })).estado, 400);
+    assert.equal((await admin('POST', 'usuarios', { nombre: 'Otra', usuario: 'Ana', rol: 'miembro' })).estado, 409);
+    const { temporal } = await admin('POST', 'usuarios', { nombre: 'Leo', usuario: 'leo', rol: 'miembro' });
     const leo = persona();
-    assert.equal((await leo('POST', 'entrar', { email: 'LEO@ejemplo.test', clave: temporal })).estado, 200);
+    assert.equal((await leo('POST', 'entrar', { usuario: ' LEO ', clave: temporal })).estado, 200);
     assert.equal((await leo('GET', 'datos')).estado, 403);
     assert.equal((await leo('POST', 'perfil/clave', { actual: temporal, nueva: 'otra-clave-larga' })).estado, 200);
     const d = await leo('GET', 'datos');
     assert.equal(d.estado, 200);
     assert.ok(!JSON.stringify(d.usuarios).includes('"clave"'));
-    assert.equal((await leo('POST', 'usuarios', { nombre: 'X', email: 'x@ejemplo.test', rol: 'admin' })).estado, 403);
+    assert.equal((await leo('POST', 'usuarios', { nombre: 'X', usuario: 'x1', rol: 'admin' })).estado, 403);
 
     const yo = d.usuarios.find((u) => u.rol === 'admin');
     assert.equal((await admin('PUT', `usuarios/${yo.id}`, { activo: 0 })).estado, 400);
     const otro = d.usuarios.find((u) => u.rol === 'miembro');
     assert.equal((await admin('PUT', `usuarios/${otro.id}`, { activo: 0 })).estado, 200);
     assert.equal((await leo('GET', 'datos')).estado, 401);
-    assert.equal((await leo('POST', 'entrar', { email: 'leo@ejemplo.test', clave: 'otra-clave-larga' })).estado, 401);
+    assert.equal((await leo('POST', 'entrar', { usuario: 'leo', clave: 'otra-clave-larga' })).estado, 401);
   } finally { await cerrar(); }
 });
 
@@ -85,7 +87,7 @@ test('acceso: bloquea tras diez fallos y exige el código inicial', async () => 
     const p = persona();
     assert.equal((await p('POST', 'configurar', { ...ADMIN, codigo: 'otro' })).estado, 403);
     assert.equal((await p('POST', 'configurar', ADMIN)).estado, 200);
-    const r = await Promise.all(Array.from({ length: 12 }, () => p('POST', 'entrar', { email: ADMIN.email, clave: 'mala' })));
+    const r = await Promise.all(Array.from({ length: 12 }, () => p('POST', 'entrar', { usuario: ADMIN.usuario, clave: 'mala' })));
     assert.equal(r.filter((x) => x.estado === 401).length, 10);
     assert.equal(r.filter((x) => x.estado === 429).length, 2);
   } finally { await cerrar(); }
@@ -143,7 +145,7 @@ test('importar: conserva cuentas y datos, y solo vale una vez', async () => {
   try {
     const { cifrar } = await import('../supabase/functions/crm/acceso.js');
     const tablas = Object.fromEntries(['usuarios', 'clientes', 'cuotas', 'pausas', 'potenciales', 'proyectos', 'tareas', 'facturas', 'reuniones'].map((t) => [t, []]));
-    tablas.usuarios.push({ id: 3, nombre: 'Ana', email: ADMIN.email, clave: await cifrar(ADMIN.clave), rol: 'admin', color: 1, activo: 1, cambiar_clave: 0 });
+    tablas.usuarios.push({ id: 3, nombre: 'Ana', usuario: ADMIN.usuario, clave: await cifrar(ADMIN.clave), rol: 'admin', color: 1, activo: 1, cambiar_clave: 0 });
     tablas.clientes.push({ id: 8, nombre: 'Uno', fase: 'marcha', responsable_id: 3 });
     const p = persona();
     assert.equal((await p('POST', 'importar', { codigo: 'mal', tablas })).estado, 403);

@@ -386,7 +386,7 @@ function facturacion() {
 function equipo() {
   const admin = D.yo.rol === 'admin';
   return h`${cab('Equipo', null, admin && h`<button class="btn fuerte" data-accion="invitar">${ico('mas')}Persona</button>`)}
-  <section class="panel"><ul class="lista">${D.usuarios.map((u) => h`<li><div class="fila">${avatar(u)}<span class="crece"><span class="t">${u.nombre}</span>${u.id === D.yo.id && h` <span class="suave">(tú)</span>`}<br><span class="suave peq">${u.email}</span></span>
+  <section class="panel"><ul class="lista">${D.usuarios.map((u) => h`<li><div class="fila">${avatar(u)}<span class="crece"><span class="t">${u.nombre}</span>${u.id === D.yo.id && h` <span class="suave">(tú)</span>`}<br><span class="suave peq">${u.usuario}</span></span>
     <span class="suave peq">${!u.activo ? 'Sin acceso' : u.cambiar_clave ? 'Aún no ha entrado' : u.rol === 'admin' ? 'Administra' : 'Miembro'}</span>
     ${u.id === D.yo.id ? h`<button class="btn" data-accion="perfil">Mi perfil</button>` : admin && h`<button class="btn" data-accion="persona" data-id="${u.id}">Gestionar</button>`}</div></li>`)}</ul></section>`;
 }

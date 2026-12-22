@@ -153,7 +153,7 @@ async function anotarPausa(db, clienteId, antes, ahora) {
 
 function traducir(e) {
   if (e instanceof Fallo) return e;
-  if (e.code === '23505') return new Fallo(409, String(e.message).includes('numero') ? 'Ya hay una factura con ese número.' : 'Ya hay un usuario con ese correo.');
+  if (e.code === '23505') return new Fallo(409, String(e.message).includes('numero') ? 'Ya hay una factura con ese número.' : 'Ese usuario ya existe.');
   if (e.code === '23503' || e.code === '22003') return new Fallo(409, 'No se puede: hay datos relacionados (proyectos o facturas) o algo que ya no existe.');
   return e;
 }
@@ -175,8 +175,13 @@ async function buscar(db, entidad, ident) {
 // Para estrenar el CRM con los datos de otra copia. El orden respeta las relaciones.
 const TABLAS = ['usuarios', 'clientes', 'cuotas', 'pausas', 'potenciales', 'proyectos', 'tareas', 'facturas', 'reuniones'];
 
-const publico = (u) => ({ id: u.id, nombre: u.nombre, email: u.email, rol: u.rol, color: u.color, activo: u.activo, cambiar_clave: u.cambiar_clave });
+const publico = (u) => ({ id: u.id, nombre: u.nombre, usuario: u.usuario, rol: u.rol, color: u.color, activo: u.activo, cambiar_clave: u.cambiar_clave });
 const claveValida = (v) => (typeof v === 'string' && v.length >= 10 && v.length <= 200 ? v : mal('La contraseña debe tener al menos 10 caracteres.'));
+
+const usuarioValido = (v) => {
+  const t = String(v ?? '').trim().toLowerCase();
+  return /^[a-z0-9._-]{2,40}$/.test(t) ? t : mal('El usuario debe tener entre 2 y 40 letras sin acentos, números, puntos o guiones.');
+};
 
 export function crearApi(db) {
   const hayUsuarios = async (con = db) => Boolean(await con.una('SELECT 1 FROM usuarios LIMIT 1'));
@@ -215,9 +220,9 @@ export function crearApi(db) {
 
     if (ruta === 'POST configurar') {
       const nombre = texto(80)(cuerpo.nombre ?? '', 'Nombre') ?? mal('Falta: nombre.');
-      const email = correo(cuerpo.email ?? '') ?? mal('Falta: correo.');
+      const usuario = usuarioValido(cuerpo.usuario);
       const clave = claveValida(cuerpo.clave);
-      return estrenar(cuerpo.codigo, ip, async (con) => ({ datos: {}, ficha: await abrirSesion(con, await insertar(con, 'usuarios', { nombre, email, clave: await cifrar(clave), rol: 'admin' })) }));
+      return estrenar(cuerpo.codigo, ip, async (con) => ({ datos: {}, ficha: await abrirSesion(con, await insertar(con, 'usuarios', { nombre, usuario, clave: await cifrar(clave), rol: 'admin' })) }));
     }
 
     if (ruta === 'POST importar') {
@@ -238,14 +243,14 @@ export function crearApi(db) {
     }
 
     if (ruta === 'POST entrar') {
-      const email = String(cuerpo.email ?? '').trim().toLowerCase().slice(0, 200);
+      const usuario = String(cuerpo.usuario ?? '').trim().toLowerCase().slice(0, 200);
       const clave = String(cuerpo.clave ?? '').slice(0, 200);
-      // Por correo y conexión, para que nadie de fuera pueda dejar sin entrar a otro; y un tope por correo.
-      const cerca = `entrar:${email}|${ip}`;
-      const lejos = `entrar:${email}`;
+      // Por usuario y conexión, para que nadie de fuera pueda dejar sin entrar a otro; y un tope por usuario.
+      const cerca = `entrar:${usuario}|${ip}`;
+      const lejos = `entrar:${usuario}`;
       if (await excedido(db, cerca) || await excedido(db, lejos, 100)) throw new Fallo(429, 'Demasiados intentos. Espera 15 minutos.');
-      const u = await db.una('SELECT * FROM usuarios WHERE email = ? AND activo = 1', email);
-      if (!(await comprobar(clave, u?.clave))) throw new Fallo(401, 'El correo o la contraseña no son correctos.');
+      const u = await db.una('SELECT * FROM usuarios WHERE usuario = ? AND activo = 1', usuario);
+      if (!(await comprobar(clave, u?.clave))) throw new Fallo(401, 'El usuario o la contraseña no son correctos.');
       await olvidar(db, cerca, lejos);
       return { datos: {}, ficha: await abrirSesion(db, u.id) };
     }
@@ -282,11 +287,11 @@ export function crearApi(db) {
       if (yo.rol !== 'admin') throw new Fallo(403, 'Solo un administrador puede gestionar el equipo.');
       if (metodo === 'POST' && !ident) {
         const nombre = texto(80)(cuerpo.nombre ?? '', 'Nombre') ?? mal('Falta: nombre.');
-        const email = correo(cuerpo.email ?? '') ?? mal('Falta: correo.');
+        const usuario = usuarioValido(cuerpo.usuario);
         const rol = uno('admin', 'miembro')(cuerpo.rol, 'Permisos');
         const temporal = claveTemporal();
         const color = (await db.una('SELECT count(*) n FROM usuarios')).n % 6;
-        await insertar(db, 'usuarios', { nombre, email, rol, color, clave: await cifrar(temporal), cambiar_clave: 1 });
+        await insertar(db, 'usuarios', { nombre, usuario, rol, color, clave: await cifrar(temporal), cambiar_clave: 1 });
         return { datos: { temporal } };
       }
       const u = await buscar(db, 'usuarios', Number(ident));
@@ -306,7 +311,7 @@ export function crearApi(db) {
         const temporal = claveTemporal();
         await actualizar(db, 'usuarios', u.id, { clave: await cifrar(temporal), cambiar_clave: 1 });
         await db.filas('DELETE FROM sesiones WHERE usuario_id = ?', u.id);
-        await olvidar(db, `entrar:${u.email}`);
+        await olvidar(db, `entrar:${u.usuario}`);
         return { datos: { temporal } };
       }
     }
