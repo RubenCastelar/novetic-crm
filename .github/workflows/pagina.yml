@@ -1,0 +1,25 @@
+# Publica la carpeta «publico» en GitHub Pages con cada cambio en main.
+name: Página
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pagina
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && npm test
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: publico }
+      - id: pagina
+        uses: actions/deploy-pages@v4
