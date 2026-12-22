@@ -1,0 +1,5 @@
+project_id = "novetic-crm"
+
+# La función comprueba ella misma la cuenta y la sesión en cada petición.
+[functions.crm]
+verify_jwt = false

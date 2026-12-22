@@ -1,5 +1,6 @@
 // Contraseñas, sesiones y límite de intentos.
 import { scrypt, randomBytes, timingSafeEqual, createHash, randomInt } from 'node:crypto';
+import { Buffer } from 'node:buffer';
 import { promisify } from 'node:util';
 
 const derivar = promisify(scrypt);
