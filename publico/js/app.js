@@ -53,7 +53,24 @@ async function cargar(callado = false) {
   }
 }
 
-const campo = (n, etiqueta, tipo, auto, extra) => h`<label class="campo"><span>${etiqueta}</span><input name="${n}" type="${tipo}" autocomplete="${auto}" required ${extra}></label>`;
+const campo = (n, etiqueta, tipo, auto, extra) => {
+  const clave = tipo === 'password';
+  return h`<label class="campo"><span>${etiqueta}</span><input name="${n}" type="${tipo}" autocomplete="${auto}" required ${clave && h`aria-label="${etiqueta}" autocapitalize="none" spellcheck="false"`} ${extra}>
+    ${clave && h`<button type="button" class="ver-clave" aria-label="Mostrar contraseña" title="Mostrar contraseña">${ico('ver')}</button>`}</label>`;
+};
+// El ojo enseña u oculta lo escrito; al enviar vuelve a ocultarse.
+function verClave(boton, ver) {
+  const texto = ver ? 'Ocultar contraseña' : 'Mostrar contraseña';
+  boton.previousElementSibling.type = ver ? 'text' : 'password';
+  boton.innerHTML = ico(ver ? 'ocultar' : 'ver');
+  boton.title = texto;
+  boton.setAttribute('aria-label', texto);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('.ver-clave');
+  if (b) verClave(b, b.previousElementSibling.type === 'password');
+});
+document.addEventListener('submit', (e) => e.target.querySelectorAll('.ver-clave').forEach((b) => verClave(b, false)), true);
 const campoUsuario = (auto) => campo('usuario', 'Usuario', 'text', auto, h`autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40"`);
 const largo = h`minlength="10"`;
 function entrada({ titulo, intro, campos, boton, enviar }) {

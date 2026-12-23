@@ -333,6 +333,11 @@ dialog[open] { animation: subir .22s cubic-bezier(.2, .8, .3, 1); }
 .campo > span, .campo > legend { font-size: 13px; color: var(--suave); padding: 0; }
 .campo :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 42px; padding: 9px 12px; border: 1px solid transparent; border-radius: 11px; background-color: var(--relleno); }
 .campo select { appearance: none; padding-right: 32px; text-overflow: ellipsis; background-image: linear-gradient(45deg, transparent 50%, var(--suave) 50%), linear-gradient(-45deg, transparent 50%, var(--suave) 50%); background-position: right 17px center, right 12px center; background-size: 5px 5px; background-repeat: no-repeat; }
+.campo:has(.ver-clave) { position: relative; }
+.campo:has(.ver-clave) input { padding-right: 48px; }
+.ver-clave { position: absolute; right: 2px; bottom: 0; width: 44px; height: 42px; display: grid; place-items: center; border-radius: 11px; color: var(--suave); }
+.ver-clave:hover { color: var(--tinta); }
+.entrada .ver-clave { height: 46px; }
 .campo textarea { min-height: 84px; resize: vertical; }
 .campo :is(input, select, textarea):focus { outline: 0; border-color: var(--marca); background-color: var(--panel); }
 .selfecha { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 42px; padding: 9px 12px; border-radius: 11px; background: var(--relleno); border: 1px solid transparent; }
