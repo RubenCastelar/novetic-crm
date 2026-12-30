@@ -401,7 +401,7 @@ dialog[open] { animation: subir .22s cubic-bezier(.2, .8, .3, 1); }
 .ver-clave { position: absolute; right: 2px; bottom: 0; width: 44px; height: 42px; display: grid; place-items: center; border-radius: 11px; color: var(--suave); }
 .ver-clave:hover { color: var(--tinta); }
 .entrada .ver-clave { height: 46px; }
-.campo textarea { min-height: 84px; resize: vertical; }
+.campo textarea { min-height: 150px; padding: 12px 14px; line-height: 1.55; resize: none; overflow: hidden; }
 .campo :is(input, select, textarea):focus { outline: 0; border-color: var(--marca); background-color: var(--panel); }
 .selfecha { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 42px; padding: 9px 12px; border-radius: 11px; background: var(--relleno); border: 1px solid transparent; }
 .selfecha .ico { color: var(--suave); width: 17px; height: 17px; }
@@ -555,6 +555,8 @@ dialog[open] { animation: subir .22s cubic-bezier(.2, .8, .3, 1); }
   .filtros .lupa { width: 100%; }
   .anual { grid-template-columns: minmax(0, 1fr); }
   .vent { padding: 22px 20px; }
+  .pievent, .pievent > div { flex-wrap: wrap; justify-content: flex-end; }
+  .pievent > .borrar { margin-right: auto; }
   .opciones [role=option] { padding-block: 11px; }
   .campo :is(input, select, textarea), .buscar, .buscar-todo, .rapida input { font-size: 16px; }
 }

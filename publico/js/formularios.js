@@ -7,7 +7,14 @@ import { campoHora, campoDuracion, horarioInicial } from './hora.js';
 
 const dialogo = document.getElementById('dialogo');
 let sucio = false;
-dialogo.addEventListener('input', () => { sucio = true; });
+dialogo.addEventListener('input', (e) => { sucio = true; if (e.target.matches('textarea')) crecer(e.target); });
+// Las notas ocupan lo que haga falta para leerse enteras; se desplaza la ventana, no el campo.
+function crecer(t) {
+  const arriba = dialogo.scrollTop;
+  t.style.height = 'auto';
+  t.style.height = `${t.scrollHeight + 2}px`;
+  dialogo.scrollTop = arriba;
+}
 const puedeCerrar = () => !sucio || confirm('¿Salir sin guardar los cambios?');
 dialogo.addEventListener('cancel', (e) => { if (!puedeCerrar()) e.preventDefault(); });
 dialogo.addEventListener('mousedown', (e) => { if (e.target === dialogo && !dialogo.querySelector(':popover-open') && puedeCerrar()) dialogo.close(); });
@@ -106,6 +113,7 @@ export function abrir(contenido) {
   dialogo.innerHTML = contenido;
   sucio = false;
   if (!dialogo.open) dialogo.showModal();
+  dialogo.querySelectorAll('textarea').forEach(crecer);
 }
 export function cerrar() { sucio = false; dialogo.close(); }
 
