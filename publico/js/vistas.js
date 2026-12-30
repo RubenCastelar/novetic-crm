@@ -25,9 +25,10 @@ const NOMBRES = { reunion: 'Reunión', cobro: 'Cobro', paso: 'Seguimiento', entr
 const plazo = (d) => (d < D.hoy ? ['Atrasado', 'rojo'] : d === D.hoy ? ['Hoy', 'ambar'] : d <= sumarDias(D.hoy, 7) ? ['Esta semana', 'azul'] : ['Más adelante', '']);
 const filaEvento = (c) => {
   const etiqueta = c.ruta ? 'a' : 'button';
-  const sub = c.tipo === 'reunion' ? c.etiqueta : c.importe ? euros(c.importe) : c.linea;
-  return h`<tr class="t-${c.tipo}"><td><${etiqueta} class="punteado" ${c.ruta ? h`href="${c.ruta}"` : h`data-editar="${c.entidad}" data-id="${c.id}"`}><span><span class="t">${c.texto}</span>${sub && h`<br><span class="suave peq">${sub}</span>`}</span></${etiqueta}></td>
-    <td class="num izq">${nombreDia(c.dia)}${c.inicio && h`<br><span class="suave peq">${c.inicio}</span>`}</td><td class="sobra">${NOMBRES[c.tipo]}</td><td>${pill(plazo(c.dia))}</td><td class="sobra">${grupo(c.asistentes) || h`<span class="suave">–</span>`}</td></tr>`;
+  const reu = c.tipo === 'reunion';
+  const sub = reu ? (c.etiqueta === 'Interna' ? 'Reunión interna' : `Reunión con ${c.etiqueta}`) : c.importe ? euros(c.importe) : c.linea;
+  return h`<tr class="t-${c.tipo}"><td><${etiqueta} class="${reu ? 'conicono' : 'punteado'}" ${c.ruta ? h`href="${c.ruta}"` : h`data-editar="${c.entidad}" data-id="${c.id}"`}>${reu && h`<span class="icono">${ico('equipo')}</span>`}<span><span class="t">${c.texto}</span>${sub && h`<br><span class="suave peq">${sub}</span>`}</span></${etiqueta}></td>
+    <td class="num izq">${nombreDia(c.dia)}${c.inicio && h`<br><b class="horas">${c.inicio}${c.fin && ` – ${c.fin}`}</b>`}</td><td class="sobra">${reu ? h`<span class="tipo-reu">${NOMBRES.reunion}</span>` : NOMBRES[c.tipo]}</td><td>${pill(plazo(c.dia))}</td><td class="sobra">${grupo(c.asistentes) || h`<span class="suave">–</span>`}</td></tr>`;
 };
 
 const cuando = (f) => {

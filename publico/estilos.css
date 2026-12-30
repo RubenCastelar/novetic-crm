@@ -158,6 +158,16 @@ main { min-width: 0; margin: 10px 10px 10px 0; padding: 28px max(clamp(18px, 2.4
 .punteado::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--t); }
 .punteado:hover .t { color: var(--acento); }
 .eventos .grupo { margin: 0; }
+/* Las reuniones se distinguen del resto: fondo, borde, icono y hora. */
+.eventos .t-reunion td { background: color-mix(in srgb, var(--marca) 9%, var(--panel)); }
+.eventos .t-reunion td:first-child { box-shadow: inset 3px 0 var(--marca); }
+.eventos .t-reunion .t { font-weight: 600; }
+.conicono { display: flex; align-items: center; gap: 10px; }
+.conicono:hover .t { color: var(--acento); }
+.icono { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: var(--marca); color: #1b1b1b; }
+.icono .ico { width: 18px; height: 18px; }
+.horas { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.tipo-reu { font-weight: 600; color: var(--naranja); }
 
 /* Listas y tablas */
 .lista > li + li { border-top: 1px solid var(--linea); }
@@ -522,9 +532,11 @@ dialog[open] { animation: subir .22s cubic-bezier(.2, .8, .3, 1); }
   .dato .valor { font-size: 23px; }
   .dato .mini-graf { position: static; display: block; width: 100%; height: 34px; margin-top: 12px; }
   :is(th, td) { padding-inline: 11px; }
-  .eventos :is(th, td) { padding-inline: 8px; }
+  .eventos :is(th, td) { padding-inline: 6px; font-size: 14px; }
   .eventos .pill { padding: 2px 6px; font-size: 12px; }
-  .eventos .punteado { gap: 7px; }
+  .eventos :is(.punteado, .conicono) { gap: 7px; }
+  .icono { width: 26px; height: 26px; border-radius: 8px; }
+  .horas { font-size: 12px; }
   .dia { min-height: 54px; }
   .dia .ev { font-size: 0; padding: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--t); align-self: center; }
   .dia .ev ~ .ev { display: none; }
