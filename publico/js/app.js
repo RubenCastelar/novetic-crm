@@ -38,6 +38,12 @@ function marcarAhora() {
   }
 }
 
+// Los clientes desplegados siguen abiertos al volver a pintar.
+document.addEventListener('toggle', (e) => {
+  const id = Number(e.target.dataset?.cliente);
+  if (id) ui.clientes[e.target.open ? 'add' : 'delete'](id);
+}, true);
+
 async function cargar(callado = false) {
   try {
     const datos = await api('GET', 'datos');

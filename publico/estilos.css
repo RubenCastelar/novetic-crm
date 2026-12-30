@@ -97,7 +97,7 @@ main { padding: 30px clamp(20px, 4vw, 56px) 64px; max-width: 1400px; margin: 0 a
 .mini-graf { position: absolute; right: 18px; bottom: 20px; width: 34%; height: 46px; }
 .saludo h1 { font-size: clamp(32px, 4vw, 46px); }
 .saludo { margin: 14px 0 30px; }
-.c21 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.c21 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
 .titular { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0 14px; }
 .titular .valor { font-size: 38px; font-weight: 500; letter-spacing: -.03em; line-height: 1.15; }
 .titular .nota { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--suave); }
@@ -377,9 +377,6 @@ dialog[open] { animation: subir .22s cubic-bezier(.2, .8, .3, 1); }
 .ajuste .mas { padding: 6px 13px; }
 .aparte { margin-top: 10px; }
 .nota-pausa { background: color-mix(in srgb, var(--marca) 15%, transparent); border-radius: 13px; padding: 11px 16px; margin-bottom: 16px; }
-.juntas { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
-.juntas .redondo { width: 32px; height: 32px; }
-.juntas .ico { width: 16px; height: 16px; }
 .ayuda { font-size: 13px; color: var(--suave); }
 .marcas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
 .marcas label { cursor: pointer; }
@@ -396,6 +393,34 @@ dialog[open] { animation: subir .22s cubic-bezier(.2, .8, .3, 1); }
 .ficha-datos dt { font-size: 13px; color: var(--suave); }
 .ficha-datos dd { overflow-wrap: anywhere; }
 .notas { white-space: pre-wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--linea); overflow-wrap: anywhere; }
+/* Clientes: tarjetas que se despliegan */
+.clientes { display: grid; gap: 12px; margin-top: 16px; }
+.clientes > .cli { margin: 0; padding: 0; overflow: clip; }
+.cli > summary { display: grid; grid-template-columns: minmax(0, 2.2fr) repeat(4, minmax(0, 1fr)) 20px; align-items: center; gap: 8px 20px; padding: 18px 24px; cursor: pointer; list-style: none; border-radius: var(--radio); -webkit-user-select: none; user-select: none; }
+.cli > summary::-webkit-details-marker { display: none; }
+.cli > summary:hover { background: light-dark(#f8fafb, #182031); }
+.cli > summary:focus-visible { outline-offset: -3px; }
+.cli > summary > .ico { width: 18px; height: 18px; color: var(--suave); transition: transform .2s; }
+.cli[open] > summary > .ico { transform: rotate(90deg); }
+.cli[open] > summary { border-radius: var(--radio) var(--radio) 0 0; }
+.cli-nombre, .cli-dato { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.cli-nombre .t { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.cli-resp { display: inline-flex; align-items: center; gap: 6px; }
+.cli-dato.rojo > :last-child { color: var(--rojo); }
+.cli-cuerpo { padding: 20px 24px 22px; border-top: 1px solid var(--linea); }
+.cli-cuerpo header { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 32px; margin-bottom: 6px; }
+.cli-cuerpo h2 { font-size: 16px; font-weight: 600; }
+.cli-partes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 20px 0; }
+.cli-partes > section { padding: 14px 18px; border-radius: 16px; background: light-dark(#f3f5f7, #1b2334); }
+.cuenta { color: var(--suave); font-weight: 400; }
+
+/* Inicio: próximos eventos */
+.diaprox { margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--suave); }
+.diaprox::first-letter { text-transform: uppercase; }
+.diaprox.rojo { color: var(--rojo); }
+.evprox { padding: 9px 0; gap: 12px; }
+.evprox::before { content: ""; width: 4px; align-self: stretch; border-radius: 4px; background: var(--t); flex: none; }
+
 #aviso { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: var(--tinta); color: var(--fondo); border-radius: 99px; padding: 10px 20px; opacity: 0; pointer-events: none; transition: .25s; z-index: 9; max-width: 90vw; }
 #aviso.ver { opacity: 1; transform: translate(-50%, 0); }
 
@@ -481,6 +506,12 @@ a.mas:hover { text-decoration: none; }
   .dia .ev { font-size: 0; padding: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--t); align-self: center; }
   .dia .ev ~ .ev { display: none; }
   .buscar { width: 100%; }
+  .cli > summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px 18px; position: relative; }
+  .cli-nombre { grid-column: 1 / -1; padding-right: 30px; }
+  .cli-dato.num { text-align: left; }
+  .cli > summary > .ico { position: absolute; right: 16px; top: 20px; }
+  .cli-cuerpo { padding: 16px 18px 18px; }
+  .cli-partes { grid-template-columns: minmax(0, 1fr); }
   .tablero { grid-template-columns: repeat(5, 78vw); }
   .tablero.cuatro { grid-template-columns: repeat(4, 78vw); }
   .periodo { flex-wrap: wrap; }

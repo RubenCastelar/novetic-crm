@@ -29,10 +29,14 @@ const puntos = () => D.historial.map(({ mes }, i) => (i === 11 ? D.hoy : sumarDi
 export const historialPendiente = () => puntos().map((d) => suma(D.facturas.filter((f) => f.emision && f.emision <= d && (!f.cobro || f.cobro > d)), total));
 export const historialClientes = () => puntos().map((d) => new Set(D.cuotas.filter((c) => vigente(c, d) && !D.pausas.some((p) => p.cliente_id === c.cliente_id && vigente(p, d))).map((c) => c.cliente_id)).size);
 
+// Para Inicio: los 6 eventos siguientes, con hasta 2 entregas o tareas atrasadas delante. Los
+// cobros y seguimientos atrasados ya tienen su propio apartado allí.
 export function proximas() {
   const ahora = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
-  return D.reuniones.filter((r) => r.fecha > D.hoy || (r.fecha === D.hoy && (r.hora_fin ?? r.hora_inicio) >= ahora))
-    .sort((a, b) => (a.fecha + a.hora_inicio).localeCompare(b.fecha + b.hora_inicio));
+  const todo = [...agenda()].flatMap(([dia, cosas]) => cosas.map((c) => ({ ...c, dia })))
+    .sort((a, b) => (a.dia + (a.inicio ?? '')).localeCompare(b.dia + (b.inicio ?? '')));
+  const tarde = todo.filter((c) => c.dia < D.hoy && ['entrega', 'tarea'].includes(c.tipo)).slice(-2);
+  return [...tarde, ...todo.filter((c) => c.dia > D.hoy || (c.dia === D.hoy && (!c.inicio || (c.fin || c.inicio) >= ahora))).slice(0, 6 - tarde.length)];
 }
 export const pendientes = () => D.facturas.filter(porCobrar).sort((a, b) => (a.vencimiento ?? '9999').localeCompare(b.vencimiento ?? '9999'));
 export const conQuien = (r) => (r.cliente_id ? de('clientes', r.cliente_id)?.nombre : r.potencial_id ? de('potenciales', r.potencial_id)?.empresa : null);

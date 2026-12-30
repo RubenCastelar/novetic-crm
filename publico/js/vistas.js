@@ -2,7 +2,7 @@
 import { h, euros, fecha, ico, sumarDias, sumarMeses } from './util.js';
 import { D, de, FASES, ETAPAS, ESTADOS, COBROS, PERIODOS, total, cobroDe, porCobrar, suma, mrrDe, cuotaDe, enPausa, cuotaActiva, historialPendiente, historialClientes, agenda, abierto, tareasDe, proximas, pendientes, conQuien } from './modelo.js';
 
-export const ui = { calendario: 'semana', tipo: 'todo', dia: null, fase: 'activos', busca: '', cobros: 'proyectos', proyectos: 'todo' };
+export const ui = { calendario: 'semana', tipo: 'todo', dia: null, fase: 'activos', busca: '', cobros: 'proyectos', proyectos: 'todo', clientes: new Set() };
 
 const pill = ([n, color]) => h`<span class="pill ${color && `p-${color}`}">${n}</span>`;
 const iniciales = (n) => n.split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
@@ -18,6 +18,17 @@ const filaReunion = (r) => h`<li><button class="fila" data-editar="reuniones" da
   <span class="fecha"><b>${fecha(r.fecha, 'dia')}</b><span>${fecha(r.fecha, 'mes')}</span></span>
   <span class="crece"><span class="t">${r.titulo}</span><br><span class="suave peq">${r.hora_inicio}${r.hora_fin && ` – ${r.hora_fin}`}${conQuien(r) && ` · ${conQuien(r)}`}</span></span>
   ${r.asistentes.slice(0, 3).map((i) => avatar(de('usuarios', i), true))}</button></li>`;
+
+// Lo que viene: reuniones, entregas, tareas, cobros y seguimientos.
+const nombreDia = (d) => (d < D.hoy ? `Atrasado · ${fecha(d)}` : d === D.hoy ? 'Hoy' : d === sumarDias(D.hoy, 1) ? 'Mañana' : fecha(d, 'larga'));
+const filaEvento = (c) => {
+  const etiqueta = c.ruta ? 'a' : 'button';
+  const tipo = { reunion: 'Reunión', cobro: 'Cobro', paso: 'Seguimiento', entrega: 'Entrega', tarea: 'Tarea' }[c.tipo];
+  const sub = c.tipo === 'reunion' ? c.etiqueta : c.importe ? euros(c.importe) : c.linea;
+  return h`<li><${etiqueta} class="fila evprox t-${c.tipo}" ${c.ruta ? h`href="${c.ruta}"` : h`data-editar="${c.entidad}" data-id="${c.id}"`}>
+    <span class="crece"><span class="t">${c.texto}</span><br><span class="suave peq">${[tipo, sub].filter(Boolean).join(' · ')}</span></span>
+    ${c.inicio && h`<span class="peq num">${c.inicio}</span>`}${grupo(c.asistentes)}</${etiqueta}></li>`;
+};
 
 const cuando = (f) => {
   const e = cobroDe(f);
@@ -104,6 +115,7 @@ function inicio() {
   const conCuota = historialClientes();
   const seguir = D.potenciales.filter((p) => p.proxima_fecha && p.proxima_fecha <= sumarDias(D.hoy, 7) && !['ganado', 'perdido'].includes(p.fase)).sort((a, b) => a.proxima_fecha.localeCompare(b.proxima_fecha));
   const prox = proximas();
+  const dias = [...new Set(prox.map((c) => c.dia))];
   return h`<div class="cab saludo"><div><h1>Hola de nuevo, ${D.yo.nombre.split(' ')[0]}</h1><p class="may">${fecha(D.hoy, 'larga')}</p></div></div>
   <div class="rejilla c4">
     ${dato('MRR', euros(D.mrr), ...mes, serie)}
@@ -114,8 +126,8 @@ function inicio() {
   <div class="rejilla c21">
     <section class="panel evolucion"><h2>Evolución del MRR</h2><p class="suave peq">Ingresos recurrentes al mes, últimos doce meses</p>
       <div class="titular"><span class="valor num">${euros(D.mrr)}</span><span class="nota ${anyo[1]}">${anyo[0]}</span></div><div data-grafica></div></section>
-    <section class="panel"><header><h2>Próximas reuniones</h2><a class="mas" href="#/calendario">Ver todo</a></header>
-      ${prox.length ? h`<ul class="lista">${prox.slice(0, 5).map((r) => filaReunion(r))}</ul>` : vacio('No hay reuniones previstas.')}</section>
+    <section class="panel"><header><h2>Próximos eventos</h2><a class="mas" href="#/calendario">Ver todo</a></header>
+      ${prox.length ? dias.map((d) => h`<h3 class="diaprox ${d < D.hoy && 'rojo'}">${nombreDia(d)}</h3><ul class="lista">${prox.filter((c) => c.dia === d).map(filaEvento)}</ul>`) : vacio('No hay nada previsto.')}</section>
   </div>
   <div class="rejilla ${seguir.length > 0 && 'c2'}">
     <section class="panel"><header><h2>Pagos pendientes</h2><a class="mas" href="#/facturacion">Ver todo</a></header>
@@ -219,9 +231,8 @@ function calendario() {
   <section class="panel calendario">${buscando ? resultados(dias) : { semana, mes, anual }[ui.calendario](dias)}</section>`;
 }
 
-const accionesCliente = (c, conTexto) => {
-  const boton = (icono, texto, datos) => (conTexto ? h`<button class="btn ${icono === 'borrar' && 'borrar'}" ${datos}>${ico(icono)}${texto}</button>`
-    : h`<button class="redondo ${icono === 'borrar' && 'rojo'}" ${datos} title="${texto}" aria-label="${texto} ${c.nombre}">${ico(icono)}</button>`);
+const accionesCliente = (c) => {
+  const boton = (icono, texto, datos) => h`<button class="btn ${icono === 'borrar' && 'borrar'}" ${datos}>${ico(icono)}${texto}</button>`;
   return h`${boton('editar', 'Editar', h`data-editar="clientes" data-id="${c.id}"`)}
     ${c.fase === 'pausa' ? boton('reanudar', 'Reanudar', h`data-accion="reanudar" data-id="${c.id}"`) : c.fase !== 'baja' && boton('pausa', 'Pausar', h`data-accion="pausar" data-id="${c.id}"`)}
     ${boton('borrar', 'Eliminar', h`data-accion="eliminar" data-id="${c.id}"`)}`;
@@ -236,36 +247,68 @@ function clientes(id) {
   return h`${cab('Clientes', null, nuevo('clientes', 'Cliente'))}
   ${D.clientes.length ? h`<div class="filtros">${seg('fase', ui.fase, [['activos', 'Activos'], ...Object.entries(FASES).map(([k, [n]]) => [k, n])], 'Fase')}
     <input class="buscar" type="search" placeholder="Buscar" aria-label="Buscar clientes" value="${ui.busca}"></div>
-  <section class="panel">${lista.length ? h`<div class="tabla"><table><thead><tr><th>Cliente</th><th>Fase</th><th>Responsable</th><th class="num">Cuota al mes</th><th class="num">Por cobrar</th><th><span class="oculto">Acciones</span></th></tr></thead><tbody>
-    ${lista.map((c) => {
-      const debe = pendienteDe(D.facturas.filter((f) => f.cliente_id === c.id));
-      return h`<tr><td><a class="t" href="#/clientes/${c.id}">${c.nombre}</a>${c.contacto && h`<br><span class="suave peq">${c.contacto}</span>`}</td><td>${pill(FASES[c.fase])}</td>
-      <td>${avatar(de('usuarios', c.responsable_id)) ?? h`<span class="suave">–</span>`}</td><td class="num">${cuotaDe(c.id) ? h`<span class="${enPausa(c.id) && 'suave'}">${euros(cuotaDe(c.id))}</span>${enPausa(c.id) && h`<br><span class="suave peq">No suma</span>`}` : '–'}</td><td class="num">${debe ? euros(debe) : '–'}</td>
-      <td><div class="acciones juntas">${accionesCliente(c)}</div></td></tr>`;
-    })}</tbody></table></div>` : vacio('Ningún cliente coincide.')}</section>`
+  ${lista.length ? h`<div class="clientes">${lista.map(tarjetaCliente)}</div>` : h`<section class="panel">${vacio('Ningún cliente coincide.')}</section>`}`
     : h`<section class="panel vacio grande"><strong>Todavía no hay clientes</strong>Añade el primero, o convierte un potencial cuando lo ganes.<br>${nuevo('clientes', 'Cliente')}</section>`}`;
+}
+
+const contactoDe = (c) => [['Contacto', c.contacto], ['Correo', c.email && h`<a class="enlace" href="mailto:${c.email}">${c.email}</a>`], ['Teléfono', c.telefono && h`<a class="enlace" href="tel:${c.telefono.replace(/\s/g, '')}">${c.telefono}</a>`], ['Responsable', de('usuarios', c.responsable_id)?.nombre], ['Cliente desde', fecha(c.desde)]].filter(([, v]) => v);
+const datosCliente = (c) => h`<dl class="ficha-datos">${contactoDe(c).map(([k, v]) => h`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>${c.notas && h`<p class="notas">${c.notas}</p>`}`;
+const titulillo = (texto, n) => h`<h2>${texto}${n > 0 && h` <span class="cuenta">${n}</span>`}</h2>`;
+const filaCuota = (q) => h`<li><button class="fila" data-editar="cuotas" data-id="${q.id}"><span class="crece"><span class="t">${q.concepto}</span><br><span class="suave peq">${cuotaActiva(q) ? `Desde el ${fecha(q.inicio)}` : q.inicio > D.hoy ? `Empieza el ${fecha(q.inicio)}` : `Terminó el ${fecha(q.fin)}`}</span></span>
+    <span class="num ${!cuotaActiva(q) && 'suave'}">${euros(q.importe)} / ${PERIODOS[q.periodicidad][2]}</span></button></li>`;
+const filaProyecto = (p) => h`<li><a class="fila" href="#/proyectos/${p.id}"><span class="crece"><span class="t">${p.nombre}</span><br><span class="suave peq">${p.entrega && abierto(p) ? `Entrega el ${fecha(p.entrega)}` : p.presupuesto !== null ? euros(p.presupuesto) : 'Sin presupuesto'}</span></span>${pill(ESTADOS[p.estado])}</a></li>`;
+const filaFactura = (f) => h`<li><button class="fila" data-editar="facturas" data-id="${f.id}"><span class="crece"><span class="t">${f.concepto}</span><br><span class="peq ${cobroDe(f) === 'vencida' ? 'rojo' : 'suave'}">${cuando(f)}</span></span><b class="num">${euros(total(f))}</b></button></li>`;
+const notaPausa = (c) => {
+  const desde = D.pausas.find((p) => p.cliente_id === c.id && !p.fin)?.inicio;
+  return c.fase === 'pausa' && h`<p class="nota-pausa">En pausa${desde && ` desde el ${fecha(desde)}`}. Sus cuotas no suman al MRR ni al ARR.</p>`;
+};
+const suyos = (entidad, id) => D[entidad].filter((x) => x.cliente_id === id);
+
+// Un cliente en la lista: la cabecera entera lo despliega. app.js recuerda cuáles
+// están abiertos en ui.clientes.
+function tarjetaCliente(c) {
+  const [cuotas, pros, facs] = ['cuotas', 'proyectos', 'facturas'].map((e) => suyos(e, c.id));
+  const debe = pendienteDe(facs);
+  const vencido = facs.some((f) => cobroDe(f) === 'vencida');
+  const reus = suyos('reuniones', c.id).filter((r) => r.fecha >= D.hoy).sort((a, b) => (a.fecha + a.hora_inicio).localeCompare(b.fecha + b.hora_inicio));
+  const resp = de('usuarios', c.responsable_id);
+  const dt = (nombre, valor, clase = '') => h`<span class="cli-dato ${clase}"><span class="peq suave">${nombre}</span><span>${valor}</span></span>`;
+  const apartado = (texto, l, entidad, fila, nada) => h`<section><header>${titulillo(texto, l.length)}${anadir(entidad, { cliente_id: c.id })}</header>
+    ${l.length ? h`<ul class="lista">${l.slice(0, 4).map((x) => fila(x))}</ul>${l.length > 4 && h`<a class="enlace peq" href="#/clientes/${c.id}">Ver ${l.length - 4} más</a>`}` : vacio(nada)}</section>`;
+  // Primero lo que falta por cobrar, empezando por lo que antes vence.
+  const orden = [...facs].sort((a, b) => porCobrar(b) - porCobrar(a) || (porCobrar(a) ? (a.vencimiento ?? '9999').localeCompare(b.vencimiento ?? '9999') : 0) || (b.emision ?? '9999').localeCompare(a.emision ?? '9999') || b.id - a.id);
+  return h`<details class="panel cli" data-cliente="${c.id}" ${ui.clientes.has(c.id) && 'open'}>
+    <summary><span class="cli-nombre"><span class="t">${c.nombre}</span>${c.contacto && h`<span class="suave peq">${c.contacto}</span>`}</span>
+      ${dt('Fase', pill(FASES[c.fase]))}${dt('Responsable', resp ? h`<span class="cli-resp">${avatar(resp, true)}${resp.nombre.split(' ')[0]}</span>` : '–')}
+      ${dt('Cuota al mes', cuotaDe(c.id) ? h`${euros(cuotaDe(c.id))}${enPausa(c.id) && h` <span class="suave peq">no suma</span>`}` : '–', 'num')}
+      ${dt('Por cobrar', debe ? euros(debe) : '–', `num ${vencido && 'rojo'}`)}${ico('der')}</summary>
+    <div class="cli-cuerpo">${notaPausa(c)}
+      <section><header>${titulillo('Datos')}</header>${datosCliente(c)}</section>
+      <div class="cli-partes">
+        ${apartado('Cuotas', cuotas, 'cuotas', filaCuota, 'Sin cuotas.')}
+        ${apartado('Proyectos', pros, 'proyectos', filaProyecto, 'Sin proyectos.')}
+        ${apartado('Facturas', orden, 'facturas', filaFactura, 'Sin facturas.')}
+        ${apartado('Próximas reuniones', reus, 'reuniones', filaReunion, 'Ninguna prevista.')}
+      </div>
+      <footer class="acciones"><a class="btn" href="#/clientes/${c.id}">Ver ficha completa</a>${accionesCliente(c)}</footer></div></details>`;
 }
 
 function cliente(id) {
   const c = de('clientes', id);
   if (!c) return h`<a class="volver" href="#/clientes">${ico('izq')}Clientes</a>${vacio('Este cliente ya no existe.')}`;
-  const [cuotas, pros, facs] = ['cuotas', 'proyectos', 'facturas'].map((e) => D[e].filter((x) => x.cliente_id === id));
-  const reus = D.reuniones.filter((r) => r.cliente_id === id).sort((a, b) => b.fecha.localeCompare(a.fecha));
-  const desdePausa = D.pausas.find((p) => p.cliente_id === id && !p.fin)?.inicio;
-  const resp = de('usuarios', c.responsable_id);
-  const ficha = [['Contacto', c.contacto], ['Correo', c.email && h`<a class="enlace" href="mailto:${c.email}">${c.email}</a>`], ['Teléfono', c.telefono && h`<a class="enlace" href="tel:${c.telefono.replace(/\s/g, '')}">${c.telefono}</a>`], ['Responsable', resp?.nombre], ['Cliente desde', fecha(c.desde)]].filter(([, v]) => v);
+  const [cuotas, pros, facs] = ['cuotas', 'proyectos', 'facturas'].map((e) => suyos(e, id));
+  const reus = suyos('reuniones', id).sort((a, b) => b.fecha.localeCompare(a.fecha));
   return h`<a class="volver" href="#/clientes">${ico('izq')}Clientes</a>
-  ${cab(c.nombre, pill(FASES[c.fase]), accionesCliente(c, true))}
-  ${c.fase === 'pausa' && h`<p class="nota-pausa">En pausa${desdePausa && ` desde el ${fecha(desdePausa)}`}. Sus cuotas no suman al MRR ni al ARR.</p>`}
-  ${(ficha.length > 0 || c.notas) && h`<section class="panel"><dl class="ficha-datos">${ficha.map(([k, v]) => h`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>${c.notas && h`<p class="notas">${c.notas}</p>`}</section>`}
+  ${cab(c.nombre, pill(FASES[c.fase]), accionesCliente(c))}
+  ${notaPausa(c)}
+  <section class="panel"><header>${titulillo('Datos')}</header>${datosCliente(c)}</section>
   <div class="rejilla c2">
-  <section class="panel"><header><h2>Cuotas</h2>${anadir('cuotas', { cliente_id: id })}</header>
-    ${cuotas.length ? h`<ul class="lista">${cuotas.map((q) => h`<li><button class="fila" data-editar="cuotas" data-id="${q.id}"><span class="crece"><span class="t">${q.concepto}</span><br><span class="suave peq">${cuotaActiva(q) ? `Desde el ${fecha(q.inicio)}` : q.inicio > D.hoy ? `Empieza el ${fecha(q.inicio)}` : `Terminó el ${fecha(q.fin)}`}</span></span>
-    <span class="num ${!cuotaActiva(q) && 'suave'}">${euros(q.importe)} / ${PERIODOS[q.periodicidad][2]}</span></button></li>`)}</ul>` : vacio('Las cuotas suman al MRR.')}</section>
-  <section class="panel"><header><h2>Proyectos</h2>${anadir('proyectos', { cliente_id: id })}</header>
-    ${pros.length ? h`<ul class="lista">${pros.map((p) => h`<li><a class="fila" href="#/proyectos/${p.id}"><span class="crece"><span class="t">${p.nombre}</span><br><span class="suave peq">${p.presupuesto !== null ? euros(p.presupuesto) : 'Sin presupuesto'}</span></span>${pill(ESTADOS[p.estado])}</a></li>`)}</ul>` : vacio('Sin proyectos.')}</section></div>
-  <section class="panel"><header><h2>Facturas</h2>${anadir('facturas', { cliente_id: id })}</header>${facs.length ? tablaFacturas(facs, false) : vacio('Sin facturas.')}</section>
-  <section class="panel"><header><h2>Reuniones</h2>${anadir('reuniones', { cliente_id: id })}</header>${reus.length ? h`<ul class="lista">${reus.map((r) => filaReunion(r))}</ul>` : vacio('Sin reuniones.')}</section>`;
+  <section class="panel"><header>${titulillo('Cuotas', cuotas.length)}${anadir('cuotas', { cliente_id: id })}</header>
+    ${cuotas.length ? h`<ul class="lista">${cuotas.map(filaCuota)}</ul>` : vacio('Las cuotas suman al MRR.')}</section>
+  <section class="panel"><header>${titulillo('Proyectos', pros.length)}${anadir('proyectos', { cliente_id: id })}</header>
+    ${pros.length ? h`<ul class="lista">${pros.map(filaProyecto)}</ul>` : vacio('Sin proyectos.')}</section></div>
+  <section class="panel"><header>${titulillo('Facturas', facs.length)}${anadir('facturas', { cliente_id: id })}</header>${facs.length ? tablaFacturas(facs, false) : vacio('Sin facturas.')}</section>
+  <section class="panel"><header>${titulillo('Reuniones', reus.length)}${anadir('reuniones', { cliente_id: id })}</header>${reus.length ? h`<ul class="lista">${reus.map((r) => filaReunion(r))}</ul>` : vacio('Sin reuniones.')}</section>`;
 }
 
 function potenciales() {
