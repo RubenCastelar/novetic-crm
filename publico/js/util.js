@@ -72,6 +72,7 @@ const TRAZOS = {
   sube: 'M7 17 17 7M9 7h8v8', baja: 'M7 7l10 10M17 9v8H9',
   buscar: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2l4.3 4.3',
   reloj: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 7.5V12l3 2',
+  panel: 'M4 5h16v14H4zM9.5 5v14', luna: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z', puntos: 'M6 12v.01M12 12v.01M18 12v.01',
   mas: 'M12 5v14M5 12h14', izq: 'M15 5l-7 7 7 7', der: 'M9 5l7 7-7 7',
 };
 export const ico = (n) => h`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${TRAZOS[n]}"/></svg>`;

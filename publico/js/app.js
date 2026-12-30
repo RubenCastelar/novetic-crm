@@ -1,7 +1,7 @@
 // Arranque, navegación, entrada y acciones.
 import { h, api, aviso, ico, sumarDias, sumarMeses } from './util.js';
 import { D, de } from './modelo.js';
-import { VISTAS, ui, avatar, lunesDe, dibujarGrafica } from './vistas.js';
+import { VISTAS, ui, avatar, avisos, hallazgos, lunesDe, dibujarGrafica } from './vistas.js';
 import { formulario, eliminarCliente, abrir, cerrar, alEnviar } from './formularios.js';
 
 // Que ninguna otra página pueda meter el CRM en un marco.
@@ -12,13 +12,27 @@ const dialogo = document.getElementById('dialogo');
 const ruta = () => { const [v, id] = location.hash.slice(2).split('/'); return Object.hasOwn(VISTAS, v) ? [v, id] : ['inicio']; };
 let firma = '';
 
+// Preferencias de este dispositivo: menú plegado y modo oscuro (si no se toca, el del sistema).
+const raiz = document.documentElement;
+const oscuro = () => (raiz.dataset.tema ? raiz.dataset.tema === 'oscuro' : matchMedia('(prefers-color-scheme: dark)').matches);
+if (localStorage.getItem('novetic-tema')) raiz.dataset.tema = localStorage.getItem('novetic-tema');
+const estrecha = matchMedia('(max-width: 1000px)');
+const ajustarMenu = () => raiz.classList.toggle('plegado', estrecha.matches || localStorage.getItem('novetic-menu') === 'plegado');
+ajustarMenu();
+estrecha.addEventListener('change', ajustarMenu);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => document.querySelector('[data-accion=tema]')?.setAttribute('aria-checked', oscuro()));
+
 function pintar() {
   const [v, id] = ruta();
   document.title = `${VISTAS[v][0]} · Novetic CRM`;
   const arriba = document.querySelector('.tablero')?.scrollLeft;
-  app.innerHTML = h`<div class="marco"><header class="barra"><a class="logo" href="#/inicio"><img src="icono.svg" alt="">Novetic</a>
-    <nav class="menu" aria-label="Principal">${Object.entries(VISTAS).map(([k, [n]]) => h`<a href="#/${k}" ${k === v && h`aria-current="page"`}>${ico(k)}${n}</a>`)}</nav>
-    <button class="yo" data-accion="perfil" aria-label="Mi perfil">${avatar(D.yo)}</button></header>
+  const n = avisos();
+  const enlace = (k) => h`<a href="#/${k}" title="${VISTAS[k][0]}" ${k === v && h`aria-current="page"`}>${ico(k)}<span class="nom">${VISTAS[k][0]}</span>${n[k] > 0 && h`<span class="globito" aria-label="${n[k]} fuera de plazo">${n[k]}</span>`}</a>`;
+  app.innerHTML = h`<div class="marco"><aside class="barra"><div class="barra-cab"><a class="logo" href="#/inicio" aria-label="Novetic, ir a Inicio"><img src="icono.svg" alt=""><span class="nom">Novetic</span></a>
+    <button class="plegar" data-accion="plegar" aria-label="Plegar o desplegar el menú" title="Plegar o desplegar el menú">${ico('panel')}</button></div>
+    <nav class="menu" aria-label="Principal"><p>Menú principal</p>${['inicio', 'calendario', 'clientes', 'potenciales', 'proyectos'].map(enlace)}<p>Gestión</p>${['facturacion', 'equipo'].map(enlace)}</nav>
+    <div class="barra-pie"><button class="tema" data-accion="tema" role="switch" aria-checked="${oscuro()}" title="Modo oscuro">${ico('luna')}<span class="nom">Modo oscuro</span><i></i></button>
+    <button class="yo" data-accion="perfil" aria-label="Mi perfil" title="Mi perfil">${avatar(D.yo)}<span class="nom"><b>${D.yo.nombre}</b><br><span class="suave peq">${D.yo.rol === 'admin' ? 'Administra' : 'Miembro'}</span></span>${ico('puntos')}</button></div></aside>
     <main tabindex="-1">${VISTAS[v][1](id)}</main></div>`;
   const t = document.querySelector('.tablero');
   if (t && arriba) t.scrollLeft = arriba;
@@ -147,6 +161,16 @@ const ACCIONES = {
       if (confirm(`¿Crear una contraseña temporal para ${u.nombre}? La actual dejará de valer.`)) ventanaClave(u.nombre, (await api('POST', `usuarios/${id}/restablecer`)).temporal);
     }));
   },
+  plegar() {
+    const plegado = raiz.classList.toggle('plegado');
+    if (!estrecha.matches) localStorage.setItem('novetic-menu', plegado ? 'plegado' : '');
+    dibujarGrafica();
+  },
+  tema(d, b) {
+    raiz.dataset.tema = oscuro() ? 'claro' : 'oscuro';
+    localStorage.setItem('novetic-tema', raiz.dataset.tema);
+    b.setAttribute('aria-checked', oscuro());
+  },
   perfil() {
     abrir(h`<form class="vent"><h2 id="dialogo-titulo">Mi perfil</h2><div class="campos"><label class="campo ancho"><span>Nombre</span><input name="nombre" value="${D.yo.nombre}" required maxlength="80"></label>
       <fieldset class="campo ancho"><legend>Color</legend><div class="marcas">${['Naranja', 'Azul', 'Verde', 'Violeta', 'Rosa', 'Gris'].map((n, i) => h`<label><input type="radio" name="color" value="${i}" ${i === D.yo.color && 'checked'}><span>${n}</span></label>`)}</div></fieldset></div>
@@ -194,7 +218,7 @@ document.addEventListener('click', async (e) => {
       else ui[d.ui] = d.valor;
       pintar();
       document.querySelector(`[data-ui="${d.ui}"][data-valor="${d.valor}"]`)?.focus({ preventScroll: true });
-    } else await ACCIONES[d.accion](d);
+    } else await ACCIONES[d.accion](d, b);
   } catch (x) { aviso(x.message); }
 });
 
@@ -214,6 +238,13 @@ document.addEventListener('submit', async (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target.matches('.buscar-todo')) {
+    const l = hallazgos(e.target.value);
+    const caja = document.querySelector('.hallazgos');
+    caja.hidden = !l;
+    caja.innerHTML = l ?? '';
+    return;
+  }
   if (!e.target.matches('.buscar')) return;
   ui.busca = e.target.value;
   const pos = e.target.selectionStart;
@@ -222,6 +253,8 @@ document.addEventListener('input', (e) => {
   b.focus();
   b.setSelectionRange(pos, pos);
 });
+
+document.addEventListener('click', (e) => { if (!e.target.closest('.global')) document.querySelector('.hallazgos')?.setAttribute('hidden', ''); });
 
 // Las fichas no son botones porque Firefox no deja arrastrar un botón.
 document.addEventListener('keydown', (e) => {

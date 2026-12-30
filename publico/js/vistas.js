@@ -10,7 +10,7 @@ export const avatar = (u, mini) => u && h`<span class="av a${u.color} ${mini && 
 const nuevo = (entidad, texto, extra = {}) => h`<button class="btn fuerte" data-nuevo="${entidad}" data-extra="${JSON.stringify(extra)}">${ico('mas')}${texto}</button>`;
 const anadir = (entidad, extra) => h`<button class="mas" data-nuevo="${entidad}" data-extra="${JSON.stringify(extra)}">${ico('mas')}Añadir</button>`;
 const cab = (titulo, sub, acciones) => h`<div class="cab"><div><h1>${titulo}</h1>${sub && h`<p>${sub}</p>`}</div><div class="acciones">${acciones}</div></div>`;
-const dato = (nombre, valor, nota, clase, serie) => h`<div class="panel dato"><div class="nombre">${nombre}</div><div class="valor num">${valor}</div><div class="nota ${clase}">${nota}</div>${serie && mini(serie)}</div>`;
+const dato = (icono, nombre, valor, nota, clase, serie, barras) => h`<div class="panel dato"><div class="nombre">${ico(icono)}${nombre}</div><div class="valor num">${valor}</div><div class="nota ${clase}">${nota}</div>${serie && mini(serie, barras)}</div>`;
 const vacio = (t) => h`<p class="vacio">${t}</p>`;
 const seg = (clave, actual, ops, etiqueta) => h`<div class="seg" role="group" aria-label="${etiqueta}">${ops.map(([v, n]) => h`<button data-ui="${clave}" data-valor="${v}" aria-pressed="${v === actual}">${n}</button>`)}</div>`;
 
@@ -20,14 +20,14 @@ const filaReunion = (r) => h`<li><button class="fila" data-editar="reuniones" da
   ${r.asistentes.slice(0, 3).map((i) => avatar(de('usuarios', i), true))}</button></li>`;
 
 // Lo que viene: reuniones, entregas, tareas, cobros y seguimientos.
-const nombreDia = (d) => (d < D.hoy ? `Atrasado · ${fecha(d)}` : d === D.hoy ? 'Hoy' : d === sumarDias(D.hoy, 1) ? 'Mañana' : fecha(d, 'larga'));
+const nombreDia = (d) => (d === D.hoy ? 'Hoy' : d === sumarDias(D.hoy, 1) ? 'Mañana' : fecha(d));
+const NOMBRES = { reunion: 'Reunión', cobro: 'Cobro', paso: 'Seguimiento', entrega: 'Entrega', tarea: 'Tarea' };
+const plazo = (d) => (d < D.hoy ? ['Atrasado', 'rojo'] : d === D.hoy ? ['Hoy', 'ambar'] : d <= sumarDias(D.hoy, 7) ? ['Esta semana', 'azul'] : ['Más adelante', '']);
 const filaEvento = (c) => {
   const etiqueta = c.ruta ? 'a' : 'button';
-  const tipo = { reunion: 'Reunión', cobro: 'Cobro', paso: 'Seguimiento', entrega: 'Entrega', tarea: 'Tarea' }[c.tipo];
   const sub = c.tipo === 'reunion' ? c.etiqueta : c.importe ? euros(c.importe) : c.linea;
-  return h`<li><${etiqueta} class="fila evprox t-${c.tipo}" ${c.ruta ? h`href="${c.ruta}"` : h`data-editar="${c.entidad}" data-id="${c.id}"`}>
-    <span class="crece"><span class="t">${c.texto}</span><br><span class="suave peq">${[tipo, sub].filter(Boolean).join(' · ')}</span></span>
-    ${c.inicio && h`<span class="peq num">${c.inicio}</span>`}${grupo(c.asistentes)}</${etiqueta}></li>`;
+  return h`<tr class="t-${c.tipo}"><td><${etiqueta} class="punteado" ${c.ruta ? h`href="${c.ruta}"` : h`data-editar="${c.entidad}" data-id="${c.id}"`}><span><span class="t">${c.texto}</span>${sub && h`<br><span class="suave peq">${sub}</span>`}</span></${etiqueta}></td>
+    <td class="num izq">${nombreDia(c.dia)}${c.inicio && h`<br><span class="suave peq">${c.inicio}</span>`}</td><td class="sobra">${NOMBRES[c.tipo]}</td><td>${pill(plazo(c.dia))}</td><td class="sobra">${grupo(c.asistentes) || h`<span class="suave">–</span>`}</td></tr>`;
 };
 
 const cuando = (f) => {
@@ -55,13 +55,29 @@ function curva(p) {
 const degradado = (id) => h`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop class="deg-a" offset="0"/><stop class="deg-b" offset="1"/></linearGradient></defs>`;
 
 // Minigráfica de una tarjeta: solo enseña la tendencia, la cifra está al lado.
-let numero = 0;
-function mini(serie) {
+function mini(serie, barras) {
   const max = Math.max(...serie);
   if (!max) return null;
-  const id = `mini${(numero += 1)}`;
-  const linea = curva(serie.map((v, i) => [(i * 100) / (serie.length - 1), 38 - (v / max) * 34]));
-  return h`<svg class="mini-graf" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">${degradado(id)}<path fill="url(#${id})" d="${linea}V40H0z"/><path class="trazo" d="${linea}"/></svg>`;
+  if (barras) {
+    return h`<svg class="mini-graf" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">${serie.slice(-6).map((v, i) => h`<rect x="${i * 17}" y="${38 - (v / max) * 36}" width="12" height="${(v / max) * 36 + 2}" rx="2"/>`)}</svg>`;
+  }
+  return h`<svg class="mini-graf" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="trazo" d="${curva(serie.map((v, i) => [(i * 100) / (serie.length - 1), 38 - (v / max) * 34]))}"/></svg>`;
+}
+
+// Reparto de los clientes por fase. Cada fase lleva siempre el color de su etiqueta.
+function reparto(clientes) {
+  const partes = Object.entries(FASES).filter(([k]) => k !== 'baja').map(([k, [n, color]]) => ({ k, n, color, v: clientes.filter((c) => c.fase === k).length })).filter((x) => x.v);
+  const R = 70;
+  const vuelta = 2 * Math.PI * R;
+  const hueco = partes.length > 1 ? 3 : 0;
+  let van = 0;
+  return h`<div class="anillo"><svg viewBox="0 0 180 180" aria-hidden="true">${partes.map((x) => {
+    const largo = (x.v / clientes.length) * vuelta;
+    const arco = h`<circle class="p-${x.color}" cx="90" cy="90" r="${R}" stroke-dasharray="${largo - hueco} ${vuelta - largo + hueco}" stroke-dashoffset="${-van}"/>`;
+    van += largo;
+    return arco;
+  })}</svg><p><span class="suave peq">Clientes</span><b class="num">${clientes.length}</b></p></div>
+  <div class="leyenda">${partes.map((x) => h`<a class="p-${x.color}" href="#/clientes" data-ui="fase" data-valor="${x.k}">${x.n}: <b>${Math.round((x.v / clientes.length) * 100)} %</b></a>`)}</div>`;
 }
 
 // Se dibuja con el ancho real del hueco para que la letra no encoja.
@@ -75,13 +91,14 @@ function grafica(datos, W) {
   // Tope redondo para que la escala se lea bien.
   const pot = 10 ** Math.floor(Math.log10(max / 100));
   const tope = [1, 2, 2.5, 5, 10].map((x) => x * pot * 100).find((x) => x >= max);
-  const [H, base, alto, izq] = [270, 238, 214, 64];
+  const [H, base, alto, izq] = [316, 284, 256, 64];
   const paso = (W - izq) / 12;
   const y = (v) => base - (v / tope) * alto;
   const p = datos.map((d, i) => [izq + i * paso + paso / 2, y(d.importe)]);
-  const linea = curva(p);
+  const linea = `M${p.map(([x, y2]) => `${x} ${y2}`).join('L')}`;
   const [an, al] = [148, 56];
-  return h`<svg class="graf" viewBox="0 0 ${W} ${H}" role="group" aria-label="MRR de los últimos doce meses">${degradado('area-mrr')}
+  return h`<svg class="graf" viewBox="0 0 ${W} ${H}" role="group" aria-label="MRR de los últimos doce meses">${degradado('area-mrr')}<defs><pattern id="rayas" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="raya" x1="0" x2="0" y1="0" y2="6"/></pattern></defs>
+    <rect fill="url(#rayas)" x="${p[0][0]}" y="${base - alto}" width="${p[11][0] - p[0][0]}" height="${alto}"/><path class="tapa" d="${linea}V${base}H${p[0][0]}z"/>
     ${[0, 0.5, 1].map((q) => h`<line x1="${izq}" x2="${W}" y1="${y(tope * q)}" y2="${y(tope * q)}"/><text x="${izq - 12}" y="${y(tope * q) + 4}" text-anchor="end">${euros(tope * q)}</text>`)}
     <path fill="url(#area-mrr)" d="${linea}V${base}H${p[0][0]}z"/><path class="trazo" d="${linea}"/>
     ${datos.map((d, i) => {
@@ -93,7 +110,7 @@ function grafica(datos, W) {
       const nombre = fecha(`${d.mes}-01`, 'mesLargo');
       return h`<g class="mes-graf ${i === 11 && 'ult'}" tabindex="0" role="img" aria-label="${nombre}: ${euros(d.importe)}. ${cambio}"><rect class="zona" x="${izq + i * paso}" y="0" width="${paso}" height="${H}"/>
         <text x="${x}" y="${H - 8}" text-anchor="middle">${W < 520 ? fecha(`${d.mes}-01`, 'mes')[0].toUpperCase() : fecha(`${d.mes}-01`, 'mes')}</text>
-        <line class="guia" x1="${x}" x2="${x}" y1="${base - alto}" y2="${base}"/><circle cx="${x}" cy="${py}" r="5"/>
+        <line class="guia" x1="${x}" x2="${x}" y1="${base - alto}" y2="${base}"/><circle cx="${x}" cy="${py}" r="4"/>
         <g class="globo"><rect x="${tx}" y="${ty}" width="${an}" height="${al}" rx="13"/><text x="${tx + 14}" y="${ty + 22}">${nombre}</text><text class="cifra" x="${tx + 14}" y="${ty + 42}">${euros(d.importe)}</text></g></g>`;
     })}</svg>`;
 }
@@ -115,27 +132,58 @@ function inicio() {
   const conCuota = historialClientes();
   const seguir = D.potenciales.filter((p) => p.proxima_fecha && p.proxima_fecha <= sumarDias(D.hoy, 7) && !['ganado', 'perdido'].includes(p.fase)).sort((a, b) => a.proxima_fecha.localeCompare(b.proxima_fecha));
   const prox = proximas();
-  const dias = [...new Set(prox.map((c) => c.dia))];
-  return h`<div class="cab saludo"><div><h1>Hola de nuevo, ${D.yo.nombre.split(' ')[0]}</h1><p class="may">${fecha(D.hoy, 'larga')}</p></div></div>
+  const crear = (entidad, icono, texto, extra = {}) => h`<button data-nuevo="${entidad}" data-extra="${JSON.stringify(extra)}"><span>${ico(icono)}</span>${texto}</button>`;
+  return h`<div class="cab saludo"><div><h1>Hola de nuevo, ${D.yo.nombre.split(' ')[0]}</h1><p class="may">${fecha(D.hoy, 'larga')}</p></div>
+    <div class="global"><label class="lupa">${ico('buscar')}<input class="buscar-todo" type="search" autocomplete="off" placeholder="Buscar clientes, proyectos, facturas…" aria-label="Buscar en todo el CRM"></label><div class="hallazgos" hidden></div></div></div>
+  <h2 class="titsec">Destacados</h2>
   <div class="rejilla c4">
-    ${dato('MRR', euros(D.mrr), ...mes, serie)}
-    ${dato('ARR', euros(D.mrr * 12), ...mes, serie)}
-    ${dato('Clientes con cuota', conCuota[11], `${activos.length} ${activos.length === 1 ? 'cliente' : 'clientes'} en total`, '', conCuota)}
-    ${dato('Por cobrar', euros(suma(cobrar, total)), vencidas.length ? `${euros(suma(vencidas, total))} vencidos` : 'Nada vencido', vencidas.length ? 'rojo' : '', historialPendiente())}
+    ${dato('sube', 'MRR', euros(D.mrr), ...mes, serie)}
+    ${dato('calendario', 'ARR', euros(D.mrr * 12), ...mes, serie)}
+    ${dato('clientes', 'Clientes con cuota', conCuota[11], `${activos.length} ${activos.length === 1 ? 'cliente' : 'clientes'} en total`, '', conCuota, true)}
+    ${dato('facturacion', 'Por cobrar', euros(suma(cobrar, total)), vencidas.length ? `${euros(suma(vencidas, total))} vencidos` : 'Nada vencido', vencidas.length ? 'rojo' : '', historialPendiente())}
   </div>
   <div class="rejilla c21">
-    <section class="panel evolucion"><h2>Evolución del MRR</h2><p class="suave peq">Ingresos recurrentes al mes, últimos doce meses</p>
-      <div class="titular"><span class="valor num">${euros(D.mrr)}</span><span class="nota ${anyo[1]}">${anyo[0]}</span></div><div data-grafica></div></section>
-    <section class="panel"><header><h2>Próximos eventos</h2><a class="mas" href="#/calendario">Ver todo</a></header>
-      ${prox.length ? dias.map((d) => h`<h3 class="diaprox ${d < D.hoy && 'rojo'}">${nombreDia(d)}</h3><ul class="lista">${prox.filter((c) => c.dia === d).map(filaEvento)}</ul>`) : vacio('No hay nada previsto.')}</section>
+    <section class="panel evolucion"><header><div><h2>Evolución del MRR</h2><p class="suave peq">Ingresos recurrentes al mes, últimos doce meses</p></div><span class="nota ${anyo[1]}">${anyo[0]}</span></header><div data-grafica></div></section>
+    <section class="panel"><header><h2>Clientes por fase</h2><a class="mas" href="#/clientes">Ver todo</a></header>
+      ${activos.length ? reparto(activos) : vacio('Todavía no hay clientes.')}</section>
   </div>
-  <div class="rejilla ${seguir.length > 0 && 'c2'}">
-    <section class="panel"><header><h2>Pagos pendientes</h2><a class="mas" href="#/facturacion">Ver todo</a></header>
-      ${cobrar.length ? h`<ul class="lista">${cobrar.slice(0, 5).map(filaPago)}</ul>` : vacio('No hay nada por cobrar.')}</section>
+  <div class="rejilla c21">
+    <section class="panel"><header><h2>${ico('reloj')}Próximos eventos</h2><a class="mas" href="#/calendario">Ver todo</a></header>
+      ${prox.length ? h`<div class="tabla"><table class="eventos"><thead><tr><th>Evento</th><th>Fecha</th><th class="sobra">Tipo</th><th>Estado</th><th class="sobra">Quién</th></tr></thead><tbody>${prox.map(filaEvento)}</tbody></table></div>` : vacio('No hay nada previsto.')}</section>
+    <div class="pila"><section class="panel"><h2>Acceso rápido</h2><p class="suave peq">Añade algo sin salir de Inicio</p>
+      <div class="rapidos">${crear('clientes', 'clientes', 'Cliente')}${crear('potenciales', 'potenciales', 'Potencial')}${crear('proyectos', 'proyectos', 'Proyecto')}${crear('tareas', 'hecho', 'Tarea')}</div>
+      <div class="dobles"><button class="btn" data-nuevo="facturas" data-extra="{}">Factura</button><button class="btn fuerte" data-nuevo="reuniones" data-extra="${JSON.stringify({ fecha: D.hoy })}">Reunión</button></div></section>
     ${seguir.length > 0 && h`<section class="panel"><header><h2>Potenciales por seguir</h2><a class="mas" href="#/potenciales">Ver todo</a></header>
     <ul class="lista">${seguir.map((p) => h`<li><button class="fila" data-editar="potenciales" data-id="${p.id}"><span class="crece"><span class="t">${p.empresa}</span><br><span class="suave peq">${p.proximo_paso ?? 'Próximo paso'}</span></span>
-    <span class="peq ${p.proxima_fecha < D.hoy ? 'rojo' : 'suave'}">${p.proxima_fecha === D.hoy ? 'Hoy' : fecha(p.proxima_fecha)}</span></button></li>`)}</ul></section>`}</div>`;
+    <span class="peq ${p.proxima_fecha < D.hoy ? 'rojo' : 'suave'}">${p.proxima_fecha === D.hoy ? 'Hoy' : fecha(p.proxima_fecha)}</span></button></li>`)}</ul></section>`}</div>
+  </div>
+  <div class="rejilla">
+    <section class="panel"><header><h2>Pagos pendientes</h2><a class="mas" href="#/facturacion">Ver todo</a></header>
+      ${cobrar.length ? h`<ul class="lista">${cobrar.slice(0, 5).map(filaPago)}</ul>` : vacio('No hay nada por cobrar.')}</section>
+  </div>`;
 }
+
+// Buscador de Inicio: mira en todo a la vez y enseña los ocho primeros.
+export function hallazgos(texto) {
+  const q = texto.trim().toLocaleLowerCase('es');
+  if (!q) return null;
+  const tiene = (...t) => t.some((x) => x?.toLocaleLowerCase('es').includes(q));
+  const cliente_ = (id) => de('clientes', id)?.nombre;
+  const l = [
+    ...D.clientes.filter((c) => tiene(c.nombre, c.contacto, c.email)).map((c) => ['Cliente', c.nombre, `#/clientes/${c.id}`]),
+    ...D.potenciales.filter((p) => tiene(p.empresa, p.contacto, p.email)).map((p) => ['Potencial', p.empresa, 'potenciales', p.id]),
+    ...D.proyectos.filter((p) => tiene(p.nombre, cliente_(p.cliente_id))).map((p) => ['Proyecto', p.nombre, `#/proyectos/${p.id}`]),
+    ...D.tareas.filter((t) => tiene(t.texto)).map((t) => ['Tarea', t.texto, 'tareas', t.id]),
+    ...D.facturas.filter((f) => tiene(f.concepto, f.numero, cliente_(f.cliente_id))).map((f) => ['Factura', f.concepto, 'facturas', f.id]),
+    ...D.reuniones.filter((r) => tiene(r.titulo, conQuien(r))).map((r) => ['Reunión', `${r.titulo} · ${fecha(r.fecha)}`, 'reuniones', r.id]),
+  ].slice(0, 8);
+  return l.length ? h`${l.map(([tipo, t, a, id]) => (id ? h`<button data-editar="${a}" data-id="${id}"><span>${t}</span><span class="suave peq">${tipo}</span></button>` : h`<a href="${a}"><span>${t}</span><span class="suave peq">${tipo}</span></a>`))}` : vacio('No hay nada con ese texto.');
+}
+// Avisos del menú: lo que está fuera de plazo en cada apartado.
+export const avisos = () => ({
+  facturacion: D.facturas.filter((f) => cobroDe(f) === 'vencida').length,
+  proyectos: D.proyectos.filter((p) => abierto(p) && p.entrega && p.entrega < D.hoy).length + D.tareas.filter((t) => !t.hecha && t.fecha && t.fecha < D.hoy).length,
+});
 
 const DIAS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 const TIPOS = { todo: 'Todo', reunion: 'Reuniones', cobro: 'Cobros', paso: 'Seguimientos', tarea: 'Tareas', entrega: 'Entregas' };
@@ -413,10 +461,10 @@ function facturacion() {
   };
   return h`${cab('Facturación', null, h`<button class="btn" data-nuevo="proyectos" data-extra="{}">${ico('mas')}Proyecto</button>${nuevo('facturas', 'Factura')}`)}
   <div class="rejilla c4">
-    ${dato(`Facturado en ${año}`, euros(suma(delAño, (f) => f.base)), 'Sin IVA')}
-    ${dato(`Cobrado en ${año}`, euros(suma(cobradas, total)), 'Con IVA')}
-    ${dato('Pendiente', euros(suma(cobrar, total)), `${cuenta(cobrar)}, con IVA`)}
-    ${dato('Vencido', euros(suma(vencidas, total)), vencidas.length ? `${cuenta(vencidas)}, con IVA` : 'Todo al día', vencidas.length ? 'rojo' : '')}
+    ${dato('facturacion', `Facturado en ${año}`, euros(suma(delAño, (f) => f.base)), 'Sin IVA')}
+    ${dato('hecho', `Cobrado en ${año}`, euros(suma(cobradas, total)), 'Con IVA')}
+    ${dato('reloj', 'Pendiente', euros(suma(cobrar, total)), `${cuenta(cobrar)}, con IVA`)}
+    ${dato('calendario', 'Vencido', euros(suma(vencidas, total)), vencidas.length ? `${cuenta(vencidas)}, con IVA` : 'Todo al día', vencidas.length ? 'rojo' : '')}
   </div>
   <div class="filtros">${seg('cobros', ui.cobros, [['proyectos', 'Por proyecto'], ['pendientes', 'Pagos pendientes'], ['todas', 'Todas las facturas']], 'Vista')}</div>
   <section class="panel">${ui.cobros === 'proyectos'
