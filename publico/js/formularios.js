@@ -40,7 +40,7 @@ export const FORMAS = {
     ...contacto, ['proximo_paso', 'Próximo paso', 'text'], ['proxima_fecha', 'Para cuándo', 'date'], ['origen', 'Cómo llegó', 'text', { ancho: true }], notas] },
   proyectos: { nombre: 'proyecto', nuevo: () => ({ estado: 'en_curso', responsable_id: D.yo.id }), campos: [
     ['nombre', 'Nombre', 'text', { req: true, ancho: true }],
-    ['cliente_id', 'Cliente', 'lista', { vacio: 'Ninguno', num: true, ops: listaClientes }], responsable,
+    ['con', 'Cliente o potencial', 'lista', { vacio: 'Ninguno', grupos: true }], responsable,
     ['repositorio', 'Repositorio de GitHub', 'text', { ancho: true, ayuda: 'La dirección completa o «usuario/repositorio».' }],
     ['estado', 'Fase', 'lista', { ops: () => ops(ESTADOS) }], ['entrega', 'Entrega estimada', 'date'],
     ['inicio', 'Inicio', 'date'], ['presupuesto', 'Presupuesto sin IVA (€)', 'dinero'], notas] },
@@ -124,7 +124,7 @@ export function alEnviar(form, fn) {
 export function formulario(entidad, id, extra, recargar) {
   let F = FORMAS[entidad];
   const previo = id ? { ...de(entidad, id) } : { ...F.nuevo(extra), ...extra };
-  if (entidad === 'reuniones') previo.con = previo.cliente_id ? `c${previo.cliente_id}` : previo.potencial_id ? `p${previo.potencial_id}` : null;
+  if (['reuniones', 'proyectos'].includes(entidad)) previo.con = previo.cliente_id ? `c${previo.cliente_id}` : previo.potencial_id ? `p${previo.potencial_id}` : null;
   if (entidad === 'clientes' && id) {
     const abiertas = cuotasAbiertas(id);
     if (abiertas.length > 1 || (abiertas[0] && abiertas[0].periodicidad !== 'mensual')) F = { ...F, campos: F.campos.filter(([c]) => c !== 'cuota_mensual') };

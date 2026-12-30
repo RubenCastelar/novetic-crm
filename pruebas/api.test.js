@@ -6,7 +6,7 @@ import { envolver, historialMrr, mrrEn, hoy } from '../supabase/functions/crm/da
 import { huella } from '../supabase/functions/crm/acceso.js';
 import { crearManejador } from '../supabase/functions/crm/servir.js';
 
-const ESQUEMA = ['0001_inicial', '0002_usuario'].map((n) => readFileSync(new URL(`../supabase/migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
+const ESQUEMA = ['0001_inicial', '0002_usuario', '0003_proyecto_potencial'].map((n) => readFileSync(new URL(`../supabase/migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
 const PAGINA = 'https://crm.test';
 
 // Un Postgres de verdad en memoria y la misma API que corre en Supabase.
@@ -119,6 +119,28 @@ test('datos: del potencial a la factura cobrada, y baja del cliente', async () =
     assert.equal(d.mrr, 0);
     assert.equal(d.cuotas[0].fin, hoy());
     assert.equal(d.facturas[0].cobro, '2026-02-01');
+  } finally { await cerrar(); }
+});
+
+test('proyectos: para un potencial, y pasan al cliente al convertirlo', async () => {
+  const { persona, cerrar } = await montar();
+  try {
+    const p = persona();
+    await p('POST', 'configurar', ADMIN);
+    const pot = await p('POST', 'potenciales', { empresa: 'Uno', fase: 'nuevo' });
+    const otro = await p('POST', 'potenciales', { empresa: 'Dos', fase: 'nuevo' });
+    const cli = await p('POST', 'clientes', { nombre: 'Tres', fase: 'marcha' });
+    const base = { nombre: 'Web', estado: 'propuesto' };
+    assert.equal((await p('POST', 'proyectos', { ...base, cliente_id: cli.id, potencial_id: pot.id })).estado, 400);
+    const pro = await p('POST', 'proyectos', { ...base, potencial_id: pot.id });
+    const ajeno = await p('POST', 'proyectos', { ...base, potencial_id: otro.id });
+    const ver = async (id) => { const x = (await p('GET', 'datos')).proyectos.find((y) => y.id === id); return [x.cliente_id, x.potencial_id]; };
+    assert.deepEqual(await ver(pro.id), [null, pot.id]);
+    const nuevo = await p('POST', `potenciales/${pot.id}/convertir`);
+    assert.deepEqual(await ver(pro.id), [nuevo.id, null]);
+    assert.deepEqual(await ver(ajeno.id), [null, otro.id]);
+    assert.equal((await p('DELETE', `potenciales/${otro.id}`)).estado, 200);
+    assert.deepEqual(await ver(ajeno.id), [null, null]);
   } finally { await cerrar(); }
 });
 

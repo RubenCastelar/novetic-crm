@@ -60,7 +60,7 @@ export const ENTIDADES = {
     origen: c('Origen', texto()), proximo_paso: c('Próximo paso', texto()), proxima_fecha: c('Fecha del próximo paso', fecha),
   },
   proyectos: {
-    cliente_id: c('Cliente', id), repositorio: c('Repositorio', repositorio), responsable_id: c('Responsable', id), nombre: c('Nombre', texto(), true),
+    cliente_id: c('Cliente', id), potencial_id: c('Potencial', id), repositorio: c('Repositorio', repositorio), responsable_id: c('Responsable', id), nombre: c('Nombre', texto(), true),
     estado: c('Estado', uno('propuesto', 'en_curso', 'revision', 'entregado', 'cancelado'), true),
     presupuesto: c('Presupuesto', centimos), inicio: c('Inicio', fecha), entrega: c('Entrega', fecha), notas,
   },
@@ -112,8 +112,8 @@ async function coherencia(db, entidad, f, previo) {
   if (entidad === 'cuotas' && f.fin && f.fin < f.inicio) mal('La cuota no puede terminar antes de empezar.');
   if (entidad === 'reuniones') {
     if (f.hora_fin && f.hora_fin <= f.hora_inicio) mal('La reunión debe terminar después de empezar.');
-    if (f.cliente_id && f.potencial_id) mal('Elige un cliente o un potencial, no los dos.');
   }
+  if (['reuniones', 'proyectos'].includes(entidad) && f.cliente_id && f.potencial_id) mal('Elige un cliente o un potencial, no los dos.');
   if (entidad === 'facturas') {
     if (f.proyecto_id && (await db.una('SELECT cliente_id FROM proyectos WHERE id = ?', f.proyecto_id))?.cliente_id !== f.cliente_id) mal('Ese proyecto no es de este cliente.');
     if (f.vencimiento && f.emision && f.vencimiento < f.emision) mal('El vencimiento no puede ser anterior a la emisión.');
@@ -325,6 +325,7 @@ export function crearApi(db) {
           responsable_id: p.responsable_id, notas: p.notas, desde: hoy(), fase: 'incorporacion',
         });
         await actualizar(db, 'potenciales', p.id, { fase: 'ganado', cliente_id: cliente });
+        await db.filas('UPDATE proyectos SET cliente_id = ?, potencial_id = NULL WHERE potencial_id = ?', cliente, p.id);
         return { datos: { id: cliente } };
       });
     }

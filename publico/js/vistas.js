@@ -172,7 +172,7 @@ export function hallazgos(texto) {
   const l = [
     ...D.clientes.filter((c) => tiene(c.nombre, c.contacto, c.email)).map((c) => ['Cliente', c.nombre, `#/clientes/${c.id}`]),
     ...D.potenciales.filter((p) => tiene(p.empresa, p.contacto, p.email)).map((p) => ['Potencial', p.empresa, 'potenciales', p.id]),
-    ...D.proyectos.filter((p) => tiene(p.nombre, cliente_(p.cliente_id))).map((p) => ['Proyecto', p.nombre, `#/proyectos/${p.id}`]),
+    ...D.proyectos.filter((p) => tiene(p.nombre, conQuien(p))).map((p) => ['Proyecto', p.nombre, `#/proyectos/${p.id}`]),
     ...D.tareas.filter((t) => tiene(t.texto)).map((t) => ['Tarea', t.texto, 'tareas', t.id]),
     ...D.facturas.filter((f) => tiene(f.concepto, f.numero, cliente_(f.cliente_id))).map((f) => ['Factura', f.concepto, 'facturas', f.id]),
     ...D.reuniones.filter((r) => tiene(r.titulo, conQuien(r))).map((r) => ['Reunión', `${r.titulo} · ${fecha(r.fecha)}`, 'reuniones', r.id]),
@@ -385,10 +385,9 @@ const porFecha = (campo, texto) => (a, b) => (a[campo] ?? '9999').localeCompare(
 
 const fichaProyecto = (p) => {
   const { l, hechas, texto } = avance(p);
-  const cli = de('clientes', p.cliente_id);
   return h`<article class="ficha movible" draggable="true" data-mover="proyectos" data-id="${p.id}">
     <div class="arriba"><a class="t" href="#/proyectos/${p.id}" draggable="false">${p.nombre}</a>${avatar(de('usuarios', p.responsable_id), true)}</div>
-    ${cli && h`<p class="suave peq">${cli.nombre}</p>`}${p.repositorio && h`<p class="peq">${repo(p)}</p>`}
+    ${conQuien(p) && h`<p class="suave peq">${conQuien(p)}${p.potencial_id && ' · Potencial'}</p>`}${p.repositorio && h`<p class="peq">${repo(p)}</p>`}
     ${l.length > 0 && h`<div class="peq suave linea hueco"><span>${texto}</span><span class="num">${hechas}/${l.length}</span></div><progress max="${l.length}" value="${hechas}" aria-label="Tareas hechas"></progress>`}
     ${p.entrega && h`<p class="peq suave hueco">Entrega: ${entregaDe(p)}</p>`}</article>`;
 };
@@ -421,9 +420,10 @@ function proyecto(id) {
   const volver = h`<a class="volver" href="#/proyectos">${ico('izq')}Proyectos</a>`;
   if (!p) return h`${volver}${vacio('Este proyecto ya no existe.')}`;
   const cli = de('clientes', p.cliente_id);
+  const pot = de('potenciales', p.potencial_id);
   const { l, texto } = avance(p);
   const facs = D.facturas.filter((f) => f.proyecto_id === id);
-  const ficha = [['Cliente', cli && h`<a class="enlace" href="#/clientes/${cli.id}">${cli.nombre}</a>`], ['Responsable', de('usuarios', p.responsable_id)?.nombre ?? 'Nadie'], ['Repositorio', repo(p) ?? 'Sin repositorio'],
+  const ficha = [['Cliente', cli && h`<a class="enlace" href="#/clientes/${cli.id}">${cli.nombre}</a>`], ['Potencial', pot && h`<button class="enlace" data-editar="potenciales" data-id="${pot.id}">${pot.empresa}</button>`], ['Responsable', de('usuarios', p.responsable_id)?.nombre ?? 'Nadie'], ['Repositorio', repo(p) ?? 'Sin repositorio'],
     ['Entrega estimada', entregaDe(p) ?? 'Sin fecha'], ['Inicio', p.inicio && fecha(p.inicio)], ['Presupuesto', p.presupuesto !== null && `${euros(p.presupuesto)} sin IVA`]].filter(([, v]) => v);
   return h`${volver}
   ${cab(p.nombre, pill(ESTADOS[p.estado]), h`<button class="btn" data-editar="proyectos" data-id="${id}">${ico('editar')}Editar</button>`)}
@@ -432,7 +432,7 @@ function proyecto(id) {
     <form class="rapida" data-tarea-nueva="${id}"><input name="texto" maxlength="300" placeholder="Añadir una tarea" aria-label="Nueva tarea" autocomplete="off" required><button class="btn" type="submit">Añadir</button></form>
     ${l.length > 0 && h`<ul class="lista">${l.map((t) => h`<li class="tarea ${t.hecha ? 'hecha' : ''}"><button class="casilla" role="checkbox" aria-checked="${t.hecha ? 'true' : 'false'}" aria-label="Hecha: ${t.texto}" data-tarea="${t.id}">${ico('hecho')}</button>
       <button class="fila" data-editar="tareas" data-id="${t.id}" title="Cambiar fase, fecha o responsable"><span class="crece t">${t.texto}</span>${!t.hecha && pill(ESTADOS[t.estado])}${t.fecha && h`<span class="peq ${!t.hecha && abierto(p) && t.fecha < D.hoy ? 'rojo' : 'suave'}">${fecha(t.fecha)}</span>`}${avatar(de('usuarios', t.responsable_id), true)}</button></li>`)}</ul>`}</section>
-  <section class="panel"><header><h2>Facturas</h2>${cli && anadir('facturas', { cliente_id: cli.id, proyecto_id: id })}</header>${facs.length ? tablaFacturas(facs, false) : vacio(cli ? 'Sin facturas.' : 'Para facturar este proyecto, ponle antes un cliente.')}</section>`;
+  <section class="panel"><header><h2>Facturas</h2>${cli && anadir('facturas', { cliente_id: cli.id, proyecto_id: id })}</header>${facs.length ? tablaFacturas(facs, false) : vacio(cli ? 'Sin facturas.' : pot ? 'Para facturar este proyecto, pasa antes el potencial a cliente.' : 'Para facturar este proyecto, ponle antes un cliente.')}</section>`;
 }
 
 function tablaFacturas(l, conCliente = true) {
@@ -469,7 +469,7 @@ function facturacion() {
   <div class="filtros">${seg('cobros', ui.cobros, [['proyectos', 'Por proyecto'], ['pendientes', 'Pagos pendientes'], ['todas', 'Todas las facturas']], 'Vista')}</div>
   <section class="panel">${ui.cobros === 'proyectos'
     ? (D.proyectos.length || sueltas.length ? h`<div class="tabla"><table><thead><tr><th>Proyecto</th><th>Estado</th><th class="num">Presupuesto (sin IVA)</th><th class="num">Facturado (sin IVA)</th><th class="num">Cobrado (con IVA)</th><th class="num">Pendiente (con IVA)</th></tr></thead><tbody>
-      ${[...D.proyectos].sort((a, b) => Object.keys(ESTADOS).indexOf(a.estado) - Object.keys(ESTADOS).indexOf(b.estado) || a.nombre.localeCompare(b.nombre, 'es')).map((p) => filaPro(h`<a class="t" href="#/proyectos/${p.id}">${p.nombre}</a>`, de('clientes', p.cliente_id)?.nombre, pill(ESTADOS[p.estado]), p.presupuesto, D.facturas.filter((f) => f.proyecto_id === p.id && f.emision)))}
+      ${[...D.proyectos].sort((a, b) => Object.keys(ESTADOS).indexOf(a.estado) - Object.keys(ESTADOS).indexOf(b.estado) || a.nombre.localeCompare(b.nombre, 'es')).map((p) => filaPro(h`<a class="t" href="#/proyectos/${p.id}">${p.nombre}</a>`, h`${conQuien(p)}${p.potencial_id && ' · Potencial'}`, pill(ESTADOS[p.estado]), p.presupuesto, D.facturas.filter((f) => f.proyecto_id === p.id && f.emision)))}
       ${sueltas.length > 0 && filaPro(h`<span class="t">Sin proyecto</span>`, 'Cuotas y facturas sueltas', '', null, sueltas)}</tbody></table></div>` : vacio('Añade un proyecto para ver su presupuesto, lo facturado y lo pendiente.'))
     : lista.length ? tablaFacturas(lista) : vacio(ui.cobros === 'pendientes' ? 'No hay nada por cobrar.' : 'Todavía no hay facturas.')}</section>`;
 }

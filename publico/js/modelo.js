@@ -39,6 +39,7 @@ export function proximas() {
   return [...tarde, ...todo.filter((c) => c.dia > D.hoy || (c.dia === D.hoy && (!c.inicio || (c.fin || c.inicio) >= ahora))).slice(0, 6 - tarde.length)];
 }
 export const pendientes = () => D.facturas.filter(porCobrar).sort((a, b) => (a.vencimiento ?? '9999').localeCompare(b.vencimiento ?? '9999'));
+// De una reunión o de un proyecto: el cliente o el potencial.
 export const conQuien = (r) => (r.cliente_id ? de('clientes', r.cliente_id)?.nombre : r.potencial_id ? de('potenciales', r.potencial_id)?.empresa : null);
 
 export const abierto = (p) => !['entregado', 'cancelado'].includes(p.estado);
@@ -54,7 +55,7 @@ export function agenda() {
   for (const r of [...D.reuniones].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))) poner(r.fecha, { tipo: 'reunion', entidad: 'reuniones', id: r.id, inicio: r.hora_inicio, fin: r.hora_fin, linea: r.hora_inicio + (r.hora_fin ? ` – ${r.hora_fin}` : ''), corto: `${r.hora_inicio} ${r.titulo}`, texto: r.titulo, etiqueta: conQuien(r) ?? 'Interna', lugar: r.lugar, asistentes: r.asistentes });
   for (const f of D.facturas.filter(porCobrar)) poner(f.vencimiento, { tipo: 'cobro', entidad: 'facturas', id: f.id, etiqueta: 'Cobro', corto: `Cobro ${de('clientes', f.cliente_id).nombre}`, texto: de('clientes', f.cliente_id).nombre, importe: total(f) });
   for (const p of D.potenciales.filter((x) => !['ganado', 'perdido'].includes(x.fase))) poner(p.proxima_fecha, { tipo: 'paso', entidad: 'potenciales', id: p.id, etiqueta: 'Seguimiento', corto: p.proximo_paso ?? p.empresa, texto: p.proximo_paso ?? p.empresa, linea: p.proximo_paso && p.empresa, asistentes: p.responsable_id ? [p.responsable_id] : [] });
-  for (const p of D.proyectos.filter(abierto)) poner(p.entrega, { tipo: 'entrega', ruta: `#/proyectos/${p.id}`, etiqueta: 'Entrega', corto: `Entrega ${p.nombre}`, texto: p.nombre, linea: de('clientes', p.cliente_id)?.nombre, asistentes: p.responsable_id ? [p.responsable_id] : [] });
+  for (const p of D.proyectos.filter(abierto)) poner(p.entrega, { tipo: 'entrega', ruta: `#/proyectos/${p.id}`, etiqueta: 'Entrega', corto: `Entrega ${p.nombre}`, texto: p.nombre, linea: conQuien(p), asistentes: p.responsable_id ? [p.responsable_id] : [] });
   for (const t of D.tareas.filter((x) => !x.hecha)) {
     const p = de('proyectos', t.proyecto_id);
     if (!p || abierto(p)) poner(t.fecha, { tipo: 'tarea', entidad: 'tareas', id: t.id, etiqueta: 'Tarea', corto: t.texto, texto: t.texto, linea: p?.nombre, asistentes: t.responsable_id ? [t.responsable_id] : [] });

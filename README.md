@@ -27,7 +27,7 @@ La primera cuenta exige un código de un solo uso. Las demás las crea un admini
 
 Un tablero con los proyectos y las tareas juntos (o solo unos u otras), en el que se arrastra entre Ideación, Desarrollo, Revisión y Entregado. Una tarea en Entregado cuenta como hecha, y puede ir sin proyecto.
 
-Cada proyecto puede tener repositorio de GitHub, responsable, cliente, fecha de entrega y tareas. El cliente es opcional, pero hace falta para facturarlo. El repositorio es solo un enlace: el CRM no se conecta a GitHub.
+Cada proyecto puede tener repositorio de GitHub, responsable, cliente o potencial, fecha de entrega y tareas. El cliente es opcional, pero hace falta para facturarlo. Al pasar un potencial a cliente, sus proyectos pasan con él. El repositorio es solo un enlace: el CRM no se conecta a GitHub.
 
 ## Calendario
 
